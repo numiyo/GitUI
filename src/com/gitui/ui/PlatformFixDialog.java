@@ -38,7 +38,7 @@ public final class PlatformFixDialog {
         dialog.setUndecorated(true);
 
         JPanel root = new JPanel(new BorderLayout(0, 14));
-        root.setBackground(new java.awt.Color(0x0A, 0x11, 0x0D));
+        root.setBackground(Theme.PANEL_DARK_2);
         root.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255, 34)),
                 new EmptyBorder(20, 22, 14, 22)));

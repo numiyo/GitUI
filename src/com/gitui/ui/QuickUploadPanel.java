@@ -163,7 +163,7 @@ public class QuickUploadPanel extends JPanel implements ScreenPanel {
 
         JScrollPane messageScroll = new JScrollPane(messageArea);
         messageScroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 34)));
-        messageScroll.getViewport().setBackground(new Color(0x0C, 0x14, 0x0F));
+        messageScroll.getViewport().setBackground(Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2);
         messageScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         messageScroll.setPreferredSize(new Dimension(0, 92));
         messageScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
@@ -180,7 +180,7 @@ public class QuickUploadPanel extends JPanel implements ScreenPanel {
         logArea.setFont(Theme.font(11));
         JScrollPane logScroll = new JScrollPane(logArea);
         logScroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 24)));
-        logScroll.getViewport().setBackground(new Color(0x0C, 0x14, 0x0F));
+        logScroll.getViewport().setBackground(Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2);
         logScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         center.add(logScroll);
 

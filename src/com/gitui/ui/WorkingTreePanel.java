@@ -233,7 +233,7 @@ public class WorkingTreePanel extends JPanel implements ScreenPanel {
         messageArea.setRows(6);
         JScrollPane messageScroll = new JScrollPane(messageArea);
         messageScroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 34)));
-        messageScroll.getViewport().setBackground(new Color(0x0C, 0x14, 0x0F));
+        messageScroll.getViewport().setBackground(Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2);
         messageScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         messageScroll.setPreferredSize(new Dimension(0, 140));
         messageScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 220));

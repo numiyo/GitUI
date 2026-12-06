@@ -54,7 +54,7 @@ public final class CredentialDialog {
         dialog.setUndecorated(true);
 
         JPanel root = new JPanel(new BorderLayout(0, 14));
-        root.setBackground(new Color(0x0C, 0x14, 0x0F));
+        root.setBackground(Theme.PANEL_DARK_2);
         root.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(255, 255, 255, 34)),
                 new EmptyBorder(22, 24, 18, 24)));

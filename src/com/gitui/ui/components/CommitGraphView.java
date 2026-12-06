@@ -36,7 +36,7 @@ public class CommitGraphView extends JComponent {
 
     public CommitGraphView() {
         setOpaque(true);
-        setBackground(new Color(0x0A, 0x11, 0x0D));
+        setBackground(Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK);
         setPreferredSize(new Dimension(64, 0));
     }
 
@@ -68,7 +68,7 @@ public class CommitGraphView extends JComponent {
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(new Color(0x0A, 0x11, 0x0D));
+        g2.setColor(Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK);
         g2.fillRect(0, 0, getWidth(), getHeight());
 
         if (rows.isEmpty()) {
@@ -78,7 +78,7 @@ public class CommitGraphView extends JComponent {
 
         if (table != null && table.getSelectedRow() >= 0) {
             int selected = table.getSelectedRow();
-            g2.setColor(new Color(255, 255, 255, 9));
+            g2.setColor(Theme.alpha(Theme.ACCENT, 40));
             g2.fillRect(0, selected * rowHeight, getWidth(), rowHeight);
         }
 

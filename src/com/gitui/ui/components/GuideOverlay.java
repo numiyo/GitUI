@@ -9,6 +9,8 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.Timer;
 import javax.swing.JFrame;
 import java.awt.AlphaComposite;
@@ -69,13 +71,15 @@ public final class GuideOverlay {
         private final JPanel card;
         private final JLabel stepLabel = new JLabel();
         private final JLabel titleLabel = new JLabel();
-        private final JLabel bodyLabel = new JLabel();
+        private final JTextArea bodyLabel = new JTextArea();
+        private final JScrollPane bodyScroll;
         private final JPanel dots = new JPanel();
         private final PillButton prev = new PillButton("上一步", PillButton.Style.GHOST);
         private final PillButton next = new PillButton("下一步", PillButton.Style.PRIMARY);
         private final PillButton skip = new PillButton("跳过", PillButton.Style.GHOST);
 
         private int index;
+        private int cardWidth = 382;
         private float zoom = 0f;
         private float pulse = 0f;
         private long lastStepAt = System.currentTimeMillis();
@@ -98,6 +102,21 @@ public final class GuideOverlay {
             this.surface = new Surface();
             this.surface.setLayout(null);
             this.dialog.setContentPane(surface);
+
+            this.bodyLabel.setEditable(false);
+            this.bodyLabel.setFocusable(false);
+            this.bodyLabel.setOpaque(false);
+            this.bodyLabel.setLineWrap(true);
+            this.bodyLabel.setWrapStyleWord(true);
+            this.bodyLabel.setFont(Theme.font(12));
+            this.bodyLabel.setForeground(Theme.SUBTEXT);
+            this.bodyScroll = new JScrollPane(bodyLabel, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            this.bodyScroll.setOpaque(false);
+            this.bodyScroll.getViewport().setOpaque(false);
+            this.bodyScroll.setBorder(BorderFactory.createEmptyBorder());
+            this.bodyScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+            this.bodyScroll.getVerticalScrollBar().setUnitIncrement(Math.max(16, Math.round(22 * Theme.fontScale)));
 
             this.card = buildCard();
             this.surface.add(card);
@@ -122,9 +141,12 @@ public final class GuideOverlay {
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(new Color(0x0D, 0x17, 0x11, 246));
+                    Color cardSurface = Theme.themeIndex == 1 ? new Color(0x0D, 0x17, 0x22, 246)
+                            : Theme.themeIndex == 2 ? new Color(0xF7, 0xFA, 0xF7, 248)
+                            : new Color(0xF1, 0xF6, 0xEC, 248);
+                    g2.setColor(cardSurface);
                     g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
-                    g2.setColor(new Color(255, 255, 255, 34));
+                    g2.setColor(Theme.alpha(Theme.ACCENT, 100));
                     g2.setStroke(new BasicStroke(1f));
                     g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
                     g2.dispose();
@@ -141,8 +163,6 @@ public final class GuideOverlay {
             titleLabel.setFont(Theme.serif(21, true));
             titleLabel.setForeground(Theme.TEXT);
             titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-            bodyLabel.setFont(Theme.font(12));
-            bodyLabel.setForeground(Theme.SUBTEXT);
             bodyLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             dots.setOpaque(false);
@@ -153,7 +173,7 @@ public final class GuideOverlay {
             panel.add(Box.createVerticalStrut(8));
             panel.add(titleLabel);
             panel.add(Box.createVerticalStrut(10));
-            panel.add(bodyLabel);
+            panel.add(bodyScroll);
             panel.add(Box.createVerticalStrut(16));
             panel.add(dots);
             panel.add(Box.createVerticalStrut(14));
@@ -200,7 +220,9 @@ public final class GuideOverlay {
             Step step = steps.get(index);
             stepLabel.setText("第 " + (index + 1) + " / " + steps.size() + " 步");
             titleLabel.setText(step.title);
-            bodyLabel.setText("<html><div style='width:330px;line-height:1.75'>" + step.body + "</div></html>");
+            cardWidth = Math.max(320, Math.min(520, dialog.getWidth() - 64));
+            int innerWidth = cardWidth - 58;
+            bodyLabel.setText(step.body);
             prev.setEnabled(index > 0);
             next.setText(index == steps.size() - 1 ? "开始使用" : "下一步");
 
@@ -210,9 +232,22 @@ public final class GuideOverlay {
                 dots.add(Box.createHorizontalStrut(6));
             }
 
-            card.setSize(382, 0);
+            int maxBodyHeight = Math.max(120, dialog.getHeight() - 250);
+            bodyLabel.setColumns(Math.max(24, (innerWidth - 12) / Math.max(1,
+                    bodyLabel.getFontMetrics(bodyLabel.getFont()).charWidth('中'))));
+            bodyLabel.setSize(innerWidth, Short.MAX_VALUE);
+            javax.swing.text.View bodyView = bodyLabel.getUI().getRootView(bodyLabel);
+            bodyView.setSize(innerWidth, Short.MAX_VALUE);
+            int wrappedHeight = (int) Math.ceil(bodyView.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + 8;
+            int bodyHeight = Math.min(maxBodyHeight, Math.max(48, wrappedHeight));
+            bodyLabel.setPreferredSize(new Dimension(innerWidth, bodyHeight));
+            bodyLabel.setMinimumSize(new Dimension(innerWidth, 1));
+            bodyScroll.setPreferredSize(new Dimension(innerWidth, bodyHeight));
+            bodyScroll.setMaximumSize(new Dimension(innerWidth, bodyHeight));
+            card.setSize(cardWidth, 0);
             Dimension preferred = card.getPreferredSize();
-            card.setSize(382, preferred.height);
+            int cardHeight = Math.min(preferred.height, dialog.getHeight() - 48);
+            card.setSize(cardWidth, cardHeight);
 
             Rectangle focus = focusRect(step);
             Point location = cardLocation(focus);
@@ -238,7 +273,7 @@ public final class GuideOverlay {
 
         private Point cardLocation(Rectangle focus) {
             int margin = 28;
-            int width = 382;
+            int width = cardWidth;
             int height = card.getHeight();
             int x;
             int y;
@@ -278,7 +313,11 @@ public final class GuideOverlay {
                     g2.setColor(new Color(0x09, 0x0E, 0x12));
                     g2.fillRect(0, 0, w, h);
                 }
-                g2.setColor(new Color(4, 7, 9, 176));
+                int shade = Theme.themeIndex == 1 ? 176 : 54;
+                Color shadeColor = Theme.themeIndex == 1 ? new Color(4, 7, 9, shade)
+                        : new Color(Theme.PANEL_DARK.getRed(), Theme.PANEL_DARK.getGreen(),
+                        Theme.PANEL_DARK.getBlue(), shade);
+                g2.setColor(shadeColor);
                 g2.fillRect(0, 0, w, h);
 
                 Step step = steps.get(index);
@@ -373,7 +412,7 @@ public final class GuideOverlay {
             setOpaque(false);
             setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
             setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
-            setForeground(style == Style.PRIMARY ? new Color(0x0A, 0x11, 0x0D) : Theme.SUBTEXT);
+            setForeground(style == Style.PRIMARY ? Theme.TEXT : Theme.SUBTEXT);
             putClientProperty("style", style);
         }
 
@@ -383,10 +422,11 @@ public final class GuideOverlay {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             boolean primary = getClientProperty("style") == Style.PRIMARY;
             if (primary) {
-                g2.setColor(Theme.ACCENT);
+                g2.setPaint(new java.awt.GradientPaint(0, 0, Theme.mix(Theme.ACCENT, Color.WHITE, 0.12f),
+                        0, getHeight(), Theme.ACCENT_DEEP));
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 9, 9);
             } else {
-                g2.setColor(new Color(255, 255, 255, getModel().isRollover() ? 30 : 14));
+                g2.setColor(Theme.alpha(Theme.ACCENT, getModel().isRollover() ? 44 : 24));
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 9, 9);
             }
             g2.dispose();

@@ -122,14 +122,16 @@ public class DiffDialog extends JDialog {
         JList<DiffUtil.DiffLine> list = new JList<>(lines.toArray(new DiffUtil.DiffLine[0]));
         list.setCellRenderer(new DiffCell());
         list.setFixedCellHeight(20);
-        list.setBackground(new Color(0x08, 0x10, 0x1F));
-        list.setSelectionBackground(new Color(0x26, 0x38, 0x2C));
+        Color diffSurface = Theme.themeIndex == 1 ? new Color(0x08, 0x10, 0x1F) : Theme.PANEL_DARK_2;
+        list.setBackground(diffSurface);
+        list.setForeground(Theme.TEXT);
+        list.setSelectionBackground(Theme.alpha(Theme.ACCENT, 75));
         list.setBorder(new EmptyBorder(4, 0, 8, 0));
         list.setFocusable(false);
 
         JScrollPane scroll = new JScrollPane(list);
         scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(255, 255, 255, 18)));
-        scroll.getViewport().setBackground(new Color(0x08, 0x10, 0x1F));
+        scroll.getViewport().setBackground(diffSurface);
         scroll.getVerticalScrollBar().setUnitIncrement(22);
         scroll.getHorizontalScrollBar().setUnitIncrement(22);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);

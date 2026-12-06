@@ -92,6 +92,7 @@ public final class Ui {
         UIManager.put("CheckBox.icon.style", "filled");
 
         UIManager.put("ScrollBar.width", 10);
+        UIManager.put("ScrollBarUI", "com.gitui.ui.components.ThemeScrollBarUI");
         UIManager.put("ScrollBar.thumbArc", 999);
         UIManager.put("ScrollBar.thumbInsets", new Insets(2, 2, 2, 2));
         UIManager.put("ScrollBar.thumb", new Color(255, 255, 255, 44));
@@ -149,6 +150,7 @@ public final class Ui {
     }
 
     public static void applyAccent() {
+        UIManager.put("ScrollBarUI", "com.gitui.ui.components.ThemeScrollBarUI");
         Color field = Theme.themeIndex == 1 ? new Color(0x10, 0x16, 0x22) : new Color(0xFA, 0xFC, 0xFA);
         Color base = Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK;
         Color selected = Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 75 : 55);
@@ -169,6 +171,13 @@ public final class Ui {
         UIManager.put("ComboBox.buttonArrowColor", Theme.SUBTEXT);
         UIManager.put("ComboBox.borderColor", Theme.alpha(Theme.ACCENT, 110));
         UIManager.put("ComboBox.popupBackground", field);
+        UIManager.put("ScrollBar.thumb", Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 145 : 175));
+        UIManager.put("ScrollBar.hoverThumbColor", Theme.mix(Theme.ACCENT, Color.WHITE, 0.16f));
+        UIManager.put("ScrollBar.pressedThumbColor", Theme.ACCENT_DEEP);
+        UIManager.put("ScrollBar.track", Theme.themeIndex == 1
+                ? new Color(255, 255, 255, 10) : Theme.alpha(Theme.ACCENT, 24));
+        UIManager.put("ScrollBar.trackColor", Theme.themeIndex == 1
+                ? new Color(0x0A, 0x10, 0x18) : Theme.PANEL_DARK);
         UIManager.put("ComboBox.selectionBackground", selected);
         UIManager.put("ComboBox.selectionForeground", Theme.TEXT);
         UIManager.put("Table.background", base);

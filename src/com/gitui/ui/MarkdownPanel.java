@@ -46,6 +46,7 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
 
     private static final ConcurrentMap<String, File> IMAGE_CACHE = new ConcurrentHashMap<>();
     private static final java.util.Set<String> IMAGE_LOADING = ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<String> IMAGE_FAILED = ConcurrentHashMap.newKeySet();
     private static final ExecutorService IMAGE_EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "gitui-readme-images");
         thread.setDaemon(true);
@@ -121,7 +122,7 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
         card.setBorder(new EmptyBorder(14, 16, 14, 16));
         card.add(buildToolbar(), BorderLayout.NORTH);
 
-        editor.setFont(Theme.mono(Math.round(13 * Theme.fontScale), false));
+        editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.round(13 * Theme.fontScale)));
         editor.setTabSize(2);
         editor.setLineWrap(true);
         editor.setWrapStyleWord(true);
@@ -208,6 +209,7 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
             readme = null;
             pathLabel.setText("先在「快速上传」克隆仓库，或在「仓库管理」打开本地仓库");
             editor.setText("");
+            updateSignatureButton(true);
             preview.setText(html("<p>尚未打开仓库。</p>"));
             return;
         }
@@ -235,16 +237,19 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
             @Override
             public void insertUpdate(javax.swing.event.DocumentEvent e) {
                 refreshTimer.restart();
+                updateSignatureButton(true);
             }
 
             @Override
             public void removeUpdate(javax.swing.event.DocumentEvent e) {
                 refreshTimer.restart();
+                updateSignatureButton(true);
             }
 
             @Override
             public void changedUpdate(javax.swing.event.DocumentEvent e) {
                 refreshTimer.restart();
+                updateSignatureButton(true);
             }
         });
     }
@@ -269,20 +274,69 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
         while (matcher.find()) {
             String url = matcher.group(2);
             File cached = IMAGE_CACHE.get(url);
-            if (cached != null && cached.isFile()) {
+            if (url.contains("img.shields.io/")) {
+                String alt = extractAlt(matcher.group(3));
+                matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(renderBadge(url, alt)));
+            } else if (cached != null && cached.isFile()) {
                 matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(
                         matcher.group(1) + cached.toURI().toString() + matcher.group(3)));
             } else if (url.startsWith("http://") || url.startsWith("https://")) {
-                queueImage(url);
                 String alt = extractAlt(matcher.group(3));
+                if (!IMAGE_FAILED.contains(url)) queueImage(url);
+                String status = IMAGE_FAILED.contains(url) ? "图片不可用" : "图片加载中";
                 matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(
-                        "<span class='imageBadge'>" + alt + " · 图片加载中</span>"));
+                        "<span class='imageBadge'>" + alt + " · " + status + "</span>"));
             } else {
                 matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(matcher.group()));
             }
         }
         matcher.appendTail(result);
         return result.toString();
+    }
+
+    private String renderBadge(String url, String alt) {
+        String path;
+        try {
+            path = java.net.URLDecoder.decode(url.substring(url.indexOf("/badge/") + 7), "UTF-8");
+        } catch (Exception e) {
+            path = alt;
+        }
+        int query = path.indexOf('?');
+        if (query >= 0) path = path.substring(0, query);
+        path = path.replaceFirst("(?i)\\.png$", "");
+        String value = path;
+        String color = "green";
+        String[] colors = {"brightgreen", "green", "yellowgreen", "yellow", "orange", "red", "blue", "lightgrey", "9cf"};
+        for (String candidate : colors) {
+            String suffix = "-" + candidate;
+            if (value.toLowerCase(java.util.Locale.ROOT).endsWith(suffix)) {
+                value = value.substring(0, value.length() - suffix.length());
+                color = candidate;
+                break;
+            }
+        }
+        String badgeName = alt;
+        int firstDash = value.indexOf('-');
+        if (firstDash >= 0) {
+            String prefix = value.substring(0, firstDash);
+            String remainder = value.substring(firstDash + 1);
+            if (!prefix.isEmpty() && prefix.length() <= 20) badgeName = prefix;
+            value = remainder;
+        }
+        if (value.isEmpty()) value = alt;
+        String tone;
+        switch (color) {
+            case "orange": tone = "#D9822B"; break;
+            case "blue": tone = "#4C86C6"; break;
+            case "red": tone = "#C95757"; break;
+            case "yellow": tone = "#B9952E"; break;
+            case "9cf": tone = "#6D9EB4"; break;
+            default: tone = "#4A9A68";
+        }
+        return "<table cellpadding='0' cellspacing='0' border='0'><tr><td bgcolor='#555555' style='padding:3px 5px'>"
+                + "<font color='#FFFFFF' face='Arial' size='2'>" + badgeName + "</font></td>"
+                + "<td bgcolor='" + tone + "' style='padding:3px 5px'><font color='#FFFFFF' face='Arial' size='2'>"
+                + value + "</font></td></tr></table>";
     }
 
     private static String extractAlt(String attributes) {
@@ -300,7 +354,10 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
                 connection.setRequestProperty("User-Agent", "GitUI README Preview");
                 String contentType = connection.getContentType();
                 if (contentType != null && !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) return;
-                java.awt.image.BufferedImage image = ImageIO.read(connection.getInputStream());
+                java.awt.image.BufferedImage image;
+                try (java.io.InputStream stream = connection.getInputStream()) {
+                    image = ImageIO.read(stream);
+                }
                 if (image == null) return;
                 File cacheDir = new File(System.getProperty("java.io.tmpdir"), "gitui-image-cache");
                 if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) return;
@@ -309,7 +366,9 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
                 IMAGE_CACHE.put(url, target);
             } catch (Exception ignored) {
                 // Keep alt text as a readable fallback when offline or when a format is unsupported.
+                IMAGE_FAILED.add(url);
             } finally {
+                if (!IMAGE_CACHE.containsKey(url)) IMAGE_FAILED.add(url);
                 IMAGE_LOADING.remove(url);
                 javax.swing.SwingUtilities.invokeLater(this::refreshPreview);
             }
@@ -341,6 +400,10 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
                 + "img{max-width:100%;height:auto;}"
                 + ".imageBadge{display:inline-block;background:" + line + ";color:" + text
                 + ";padding:5px 10px;border-radius:6px;font-weight:bold;}"
+                + ".badge{display:inline-table;border-radius:4px;overflow:hidden;font-family:Arial,sans-serif;"
+                + "font-size:11px;line-height:1.2;margin:3px 0;}"
+                + ".badgeName{display:table-cell;background:#555;color:#fff;padding:3px 5px;}"
+                + ".badgeValue{display:table-cell;color:#fff;padding:3px 5px;font-weight:bold;}"
                 + "</style></head><body>" + body + "</body></html>";
     }
 
@@ -402,7 +465,7 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
             return;
         }
         final GitService git = AppContext.git();
-        boolean signed = "true".equals(com.gitui.data.Db.getSetting("readme.signature", "false"));
+        boolean signed = com.gitui.core.ReadmeSignature.present(editor.getText());
         final String content = signed
                 ? com.gitui.core.ReadmeSignature.apply(editor.getText()).replace("\r\n", "\n")
                 : editor.getText().replace("\r\n", "\n");

@@ -32,7 +32,24 @@ public final class ScreenshotTool {
         Ui.setupLookAndFeel();
         Db.init();
         Db.putSetting("guide.done", "true");
-        Theme.setAccent(0);
+        // 与 Main 一致地加载主题、字号与强调色，否则截图和应用里看到的不一样
+        int theme = 0;
+        try {
+            theme = Integer.parseInt(com.gitui.data.Db.getSetting("theme", "0"));
+        } catch (NumberFormatException ignored) {
+        }
+        Theme.setTheme(theme);
+        int accent = 0;
+        try {
+            accent = Integer.parseInt(com.gitui.data.Db.getSetting("accent", "0"));
+        } catch (NumberFormatException ignored) {
+        }
+        Theme.setAccent(accent);
+        try {
+            Theme.setFontScale(Integer.parseInt(com.gitui.data.Db.getSetting("font.scale", "100")) / 100f);
+        } catch (NumberFormatException ignored) {
+            Theme.setFontScale(1f);
+        }
         Ui.applyAccent();
 
         captureLogin(outDir);
