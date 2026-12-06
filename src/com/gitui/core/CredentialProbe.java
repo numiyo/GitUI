@@ -82,6 +82,15 @@ public final class CredentialProbe {
     }
 
     private static int status(String url, String authorization) throws Exception {
+        java.util.Map<String, String> headers = null;
+        if (authorization != null) {
+            headers = new java.util.LinkedHashMap<>();
+            headers.put("Authorization", authorization);
+        }
+        return HttpJson.call("GET", url, headers, null).status;
+    }
+
+    private static int unusedJdkStatus(String url, String authorization) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(6000);
         connection.setReadTimeout(6000);
