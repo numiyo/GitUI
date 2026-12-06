@@ -1039,7 +1039,7 @@ public final class GitService implements AutoCloseable {
                 command.setProgressMonitor(monitor);
             }
             applyAuth(command);
-            Iterable<PushResult> results = command.call();
+            Iterable<PushResult> results = callPush(command);
             boolean ok = false;
             boolean upToDate = false;
             StringBuilder detail = new StringBuilder();
@@ -1102,6 +1102,43 @@ public final class GitService implements AutoCloseable {
         String hint = RemoteGuard.mismatch(remoteUrl(), account);
         return hint == null ? original
                 : new GitException(original.getMessage() + "\n\n" + hint, original);
+    }
+
+    /** JDK8 + JGit 偶发 TLS 握手失败，自动重连一次再判定。 */
+    private Iterable<PushResult> callPush(PushCommand command) throws Exception {
+        try {
+            return command.call();
+        } catch (Exception first) {
+            if (!isSslProblem(first)) {
+                throw first;
+            }
+            try {
+                Thread.sleep(800);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            try {
+                return command.call();
+            } catch (Exception second) {
+                if (isSslProblem(second)) {
+                    throw new GitException("与远程仓库的 TLS 连接失败（SSL problems）。已自动重试一次仍失败，通常是网络波动或代理拦截；可以稍后再点一次推送，或改用 SSH 方式。",
+                            second);
+                }
+                throw second;
+            }
+        }
+    }
+
+    private static boolean isSslProblem(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null && (message.contains("SSL") || message.contains("Secure connection"))) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private String pushFailureMessage(String detail) {

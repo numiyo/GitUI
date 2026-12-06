@@ -346,8 +346,19 @@ public class RepoPanel extends JPanel implements ScreenPanel {
                         + "并把当前内容作为首个提交推上去？")) {
             return;
         }
+        Object[] options = {"私有仓库", "公开仓库"};
+        int pick = javax.swing.JOptionPane.showOptionDialog(this,
+                "远程仓库的可见性：" + System.lineSeparator() + System.lineSeparator()
+                        + "私有：只有你自己能看到" + System.lineSeparator()
+                        + "公开：所有人都能看到代码",
+                "选择可见性", javax.swing.JOptionPane.DEFAULT_OPTION,
+                javax.swing.JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
+        if (pick < 0) {
+            return;
+        }
+        final boolean priv = pick == 0;
         TaskRunner.run("创建远程仓库", this, () -> {
-            String url = com.gitui.core.RemoteRepoApi.ensure(account, dir.getName(), true);
+            String url = com.gitui.core.RemoteRepoApi.ensure(account, dir.getName(), priv);
             GitService git = AppContext.git();
             git.setRemoteUrl(url);
             if (git.commitCount() == 0) {
