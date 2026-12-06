@@ -1,0 +1,23 @@
+# build output
+out/
+sources.txt
+*.jar
+!lib/*.jar
+
+# runtime data
+/data/
+logs/
+
+# 本地文档
+docs/*.docx
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
