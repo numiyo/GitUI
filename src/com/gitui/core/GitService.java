@@ -216,6 +216,21 @@ public final class GitService implements AutoCloseable {
             }
             try (Git cloned = command.call()) {
                 // 克隆完成，随后重新以应用配置打开
+            } catch (Exception cloneError) {
+                if (!isSslProblem(cloneError)) {
+                    throw cloneError;
+                }
+                // JGit 在部分 Windows 环境 TLS 握手失败：清理半成品后改用系统 Git + schannel
+                deleteQuietly(dir);
+                if (!dir.mkdirs()) {
+                    throw new GitException("无法创建目标文件夹。", cloneError);
+                }
+                GitCli.Result cli = GitCli.runHttps(null, account, "clone", url.trim(),
+                        dir.getAbsolutePath());
+                if (!cli.ok()) {
+                    throw new GitException("克隆失败：TLS 握手失败，系统 Git 回退也失败。\n" + cli.output,
+                            cloneError);
+                }
             }
             OperationLogger.record("克隆仓库", url + " → " + dir.getAbsolutePath(), true,
                     System.currentTimeMillis() - start);
@@ -1082,6 +1097,17 @@ public final class GitService implements AutoCloseable {
             OperationLogger.record("推送", e.getMessage(), false, System.currentTimeMillis() - start);
             throw withFallback(withRemoteHint(e), fallback);
         } catch (Exception e) {
+            if (isSslProblem(e)) {
+                GitCli.Result https = force
+                        ? GitCli.runHttps(workTree(), account, "push", "--force", "origin", branch)
+                        : GitCli.runHttps(workTree(), account, "push", "origin", branch);
+                if (https.ok()) {
+                    syncRemoteTracking(branch);
+                    OperationLogger.record("推送（系统 Git · schannel）",
+                            branch + " → origin/" + branch, true, System.currentTimeMillis() - start);
+                    return "推送成功：" + branch + " → origin/" + branch + "（系统 Git · schannel）";
+                }
+            }
             fallback = force
                     ? runFallback("push", "--force", "origin", branch)
                     : runFallback("push", "origin", branch);
@@ -1127,6 +1153,27 @@ public final class GitService implements AutoCloseable {
                 throw second;
             }
         }
+    }
+
+    private static void deleteQuietly(File dir) {
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            deleteRecursively(child);
+        }
+    }
+
+    private static void deleteRecursively(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursively(child);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
     }
 
     private static boolean isSslProblem(Throwable error) {
