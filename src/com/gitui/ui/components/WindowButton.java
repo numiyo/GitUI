@@ -1,5 +1,7 @@
 package com.gitui.ui.components;
 
+import com.gitui.ui.Theme;
+
 import javax.swing.JButton;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -49,10 +51,11 @@ public class WindowButton extends JButton {
         int h = getHeight();
         boolean hover = getModel().isRollover();
         if (hover) {
-            g2.setColor(danger ? new Color(0xE8, 0x3B, 0x52) : new Color(255, 255, 255, 26));
+            g2.setColor(danger ? new Color(0xE8, 0x3B, 0x52)
+                    : Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 52 : 30));
             g2.fillRoundRect(2, 3, w - 4, h - 6, 8, 8);
         }
-        Color color = hover && danger ? Color.WHITE : new Color(0xC5, 0xD0, 0xE6);
+        Color color = hover && danger ? Color.WHITE : Theme.TEXT;
         VectorIcons.paint(g2, kind, w / 2 - 7, h / 2 - 7, 14, color);
         g2.dispose();
     }

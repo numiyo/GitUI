@@ -22,12 +22,17 @@ public final class Main {
             try {
                 Ui.setupLookAndFeel();
                 Db.init();
-                int accent = 0;
+                int theme = 0;
                 try {
-                    accent = Integer.parseInt(Db.getSetting("accent", "0"));
+                    theme = Integer.parseInt(Db.getSetting("theme", "0"));
                 } catch (NumberFormatException ignored) {
                 }
-                Theme.setAccent(accent);
+                Theme.setTheme(theme);
+                try {
+                    Theme.setFontScale(Integer.parseInt(Db.getSetting("font.scale", "100")) / 100f);
+                } catch (NumberFormatException ignored) {
+                    Theme.setFontScale(1f);
+                }
                 Ui.applyAccent();
                 if (restoreSession()) {
                     return;

@@ -50,7 +50,7 @@ import java.util.List;
 public class HistoryPanel extends JPanel implements ScreenPanel {
 
     private static final int ROW_HEIGHT = 40;
-    private static final Color DARK = new Color(0x0A, 0x11, 0x0D);
+    private static Color darkSurface() { return Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK; }
 
     private final JLabel summaryLabel = Ui.sub("");
     private final JComboBox<String> refCombo = Ui.comboBox(new String[]{"HEAD（当前）"});
@@ -221,10 +221,10 @@ public class HistoryPanel extends JPanel implements ScreenPanel {
         JScrollPane scroll = Ui.scroll(historyTable);
         graphHeader.setTable(historyTable);
         scroll.setRowHeaderView(graphHeader);
-        scroll.getRowHeader().setBackground(DARK);
+        scroll.getRowHeader().setBackground(darkSurface());
         JLabel corner = new JLabel("图谱", SwingConstants.CENTER);
         corner.setOpaque(true);
-        corner.setBackground(DARK);
+        corner.setBackground(darkSurface());
         corner.setForeground(Theme.SUBTEXT);
         corner.setFont(Theme.font(11).deriveFont(Font.BOLD));
         corner.setPreferredSize(new Dimension(10, 36));
@@ -289,14 +289,14 @@ public class HistoryPanel extends JPanel implements ScreenPanel {
         messageArea.setLineWrap(true);
         messageArea.setWrapStyleWord(true);
         messageArea.setForeground(Theme.SUBTEXT);
-        messageArea.setBackground(new Color(0x0C, 0x14, 0x0F));
+        messageArea.setBackground(Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2);
         messageArea.setBorder(new EmptyBorder(8, 10, 8, 10));
         JScrollPane messageScroll = new JScrollPane(messageArea);
         messageScroll.setPreferredSize(new Dimension(100, 92));
         messageScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
         messageScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         messageScroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 22)));
-        messageScroll.getViewport().setBackground(new Color(0x0C, 0x14, 0x0F));
+        messageScroll.getViewport().setBackground(Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2);
         messageScroll.getVerticalScrollBar().setUnitIncrement(16);
 
         JPanel filesHeader = new JPanel();

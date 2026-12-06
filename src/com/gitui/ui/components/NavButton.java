@@ -48,18 +48,18 @@ public class NavButton extends JToggleButton {
         boolean hover = getModel().isRollover() && enabled;
 
         if (selected) {
-            g2.setColor(new Color(255, 255, 255, 26));
+            g2.setColor(Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 42 : 34));
             g2.fillRoundRect(0, 2, w, h - 4, 12, 12);
             g2.setColor(Theme.ACCENT);
             g2.fillRoundRect(0, h / 2 - 9, 3, 18, 3, 3);
         } else if (hover) {
-            g2.setColor(new Color(255, 255, 255, 10));
+            g2.setColor(Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 22 : 16));
             g2.fillRoundRect(0, 2, w, h - 4, 12, 12);
         }
 
         Color color;
         if (!enabled) {
-            color = new Color(0x45, 0x50, 0x6B);
+            color = Theme.MUTED;
         } else if (selected) {
             color = Theme.ACCENT;
         } else {
@@ -74,7 +74,7 @@ public class NavButton extends JToggleButton {
         g2.drawString(label, 47, textY);
 
         if (selected) {
-            g2.setColor(new Color(255, 255, 255, 24));
+            g2.setColor(Theme.alpha(Theme.ACCENT, 100));
             g2.setStroke(new BasicStroke(1f));
             g2.drawRoundRect(0, 2, w - 1, h - 5, 12, 12);
         }

@@ -232,7 +232,8 @@ public class RemotePanel extends JPanel implements ScreenPanel {
         logArea.setEditable(false);
         logArea.setFont(Theme.font(12));
         logArea.setForeground(Theme.TEXT);
-        logArea.setBackground(new Color(0x0B, 0x15, 0x10));
+        Color logSurface = Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2;
+        logArea.setBackground(logSurface);
         logArea.setBorder(new EmptyBorder(10, 12, 10, 12));
         logArea.setLineWrap(true);
         logArea.setWrapStyleWord(true);
@@ -240,7 +241,7 @@ public class RemotePanel extends JPanel implements ScreenPanel {
 
         JScrollPane scroll = new JScrollPane(logArea);
         scroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 26)));
-        scroll.getViewport().setBackground(new Color(0x0B, 0x15, 0x10));
+        scroll.getViewport().setBackground(logSurface);
         scroll.getVerticalScrollBar().setUnitIncrement(20);
         card.add(scroll, BorderLayout.CENTER);
         return card;

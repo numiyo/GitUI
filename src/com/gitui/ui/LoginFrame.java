@@ -186,11 +186,19 @@ public class LoginFrame extends JFrame {
                     int dw = (int) (art.getWidth() * scale);
                     int dh = (int) (art.getHeight() * scale);
                     g2.drawImage(art, (w - dw) / 2, (h - dh) / 2, dw, dh, null);
-                    g2.setPaint(new java.awt.GradientPaint(0, 0, new Color(0, 0, 0, 90), 0, h,
-                            new Color(0, 0, 0, 150)));
+                    Color overlayTop = Theme.themeIndex == 1 ? new Color(0, 0, 0, 90)
+                            : Theme.themeIndex == 2 ? new Color(0xF4, 0xF8, 0xF5, 100)
+                            : new Color(0xD7, 0xEF, 0xE7, 80);
+                    Color overlayBottom = Theme.themeIndex == 1 ? new Color(0, 0, 0, 150)
+                            : Theme.themeIndex == 2 ? new Color(0xE9, 0xEF, 0xEB, 165)
+                            : new Color(0xF5, 0xE8, 0xB8, 170);
+                    g2.setPaint(new java.awt.GradientPaint(0, 0, overlayTop, 0, h, overlayBottom));
                     g2.fillRect(0, 0, w, h);
-                    g2.setPaint(new java.awt.GradientPaint(0, 0, new Color(6, 10, 22, 40), w, 0,
-                            new Color(6, 10, 22, 235)));
+                    Color side = Theme.themeIndex == 1 ? new Color(6, 10, 22, 220)
+                            : Theme.themeIndex == 2 ? new Color(0xF4, 0xF8, 0xF5, 220)
+                            : new Color(0xD8, 0xF0, 0xE8, 220);
+                    g2.setPaint(new java.awt.GradientPaint(0, 0, new Color(side.getRed(), side.getGreen(), side.getBlue(), 20),
+                            w, 0, side));
                     g2.fillRect(0, 0, w, h);
                     g2.dispose();
                 }

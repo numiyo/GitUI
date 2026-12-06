@@ -3,6 +3,7 @@ package com.gitui.ui.components;
 import com.gitui.ui.Theme;
 
 import javax.swing.JButton;
+import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -13,6 +14,8 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 
 /**
  * 胶囊按钮：主按钮 / 柔和 / 幽灵 / 危险。
@@ -23,6 +26,9 @@ public class PillButton extends JButton {
 
     private final Style style;
     private int radius = 9;
+    private float hoverMix;
+    private float pressMix;
+    private Timer motion;
 
     public PillButton(String text, Style style) {
         super(text);
@@ -37,6 +43,11 @@ public class PillButton extends JButton {
         setBorder(new EmptyBorder(8, 16, 8, 16));
         setIconTextGap(7);
         applyForeground();
+        getModel().addChangeListener(e -> animateState());
+        addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent e) { repaint(); }
+            @Override public void focusLost(FocusEvent e) { repaint(); }
+        });
     }
 
     public PillButton(String text, VectorIcons.Kind icon, Style style) {
@@ -60,6 +71,22 @@ public class PillButton extends JButton {
 
     private void applyForeground() {
         setForeground(foregroundFor(style));
+    }
+
+    private void animateState() {
+        if (motion == null) {
+            motion = new Timer(15, e -> {
+                float targetHover = getModel().isRollover() && isEnabled() ? 1f : 0f;
+                float targetPress = getModel().isPressed() && isEnabled() ? 1f : 0f;
+                hoverMix += (targetHover - hoverMix) * 0.34f;
+                pressMix += (targetPress - pressMix) * 0.42f;
+                if (Math.abs(targetHover - hoverMix) < 0.025f) hoverMix = targetHover;
+                if (Math.abs(targetPress - pressMix) < 0.025f) pressMix = targetPress;
+                repaint();
+                if (hoverMix == targetHover && pressMix == targetPress) motion.stop();
+            });
+        }
+        if (!motion.isRunning()) motion.start();
     }
 
     private static Color foregroundFor(Style style) {
@@ -93,64 +120,71 @@ public class PillButton extends JButton {
         boolean enabled = isEnabled();
         boolean hover = getModel().isRollover() && enabled;
         boolean press = getModel().isPressed() && enabled;
+        int lift = Math.round(2 * hoverMix - 2 * pressMix);
+        int top = -lift;
 
         Color fill;
         Color border = null;
         switch (style) {
             case PRIMARY: {
-                Color top = hover ? Theme.mix(Theme.ACCENT, Color.WHITE, 0.16f) : Theme.ACCENT;
-                Color bottom = press ? Theme.derive(Theme.ACCENT_DEEP, 0.9f) : Theme.ACCENT_DEEP;
+                Color topColor = Theme.mix(Theme.ACCENT, Theme.TEXT, 0.20f * hoverMix);
+                Color bottom = Theme.mix(Theme.ACCENT_DEEP, Theme.derive(Theme.ACCENT_DEEP, 0.76f), pressMix);
                 if (!enabled) {
-                    top = new Color(0x3A, 0x44, 0x5C);
-                    bottom = new Color(0x2A, 0x32, 0x46);
+                    topColor = new Color(0x3A, 0x44, 0x3D);
+                    bottom = new Color(0x2A, 0x32, 0x2C);
                 }
                 fill = null;
-                g2.setColor(new Color(0, 0, 0, 45));
-                g2.fillRoundRect(0, 2, w, h - 1, r, r);
-                g2.setPaint(new GradientPaint(0, 0, top, 0, h, bottom));
-                g2.fillRoundRect(0, 0, w, h - 2, r, r);
-                g2.setColor(new Color(255, 255, 255, 40));
-                g2.drawLine(r / 2, 1, w - r / 2, 1);
+                g2.setColor(new Color(0, 0, 0, 25 + Math.round(25 * hoverMix)));
+                g2.fillRoundRect(0, 3, w, h - 2, r, r);
+                g2.setPaint(new GradientPaint(0, top, topColor, 0, h + top, bottom));
+                g2.fillRoundRect(0, top, w, h - 2, r, r);
+                g2.setColor(new Color(255, 255, 255, 28 + Math.round(34 * hoverMix)));
+                g2.drawLine(r / 2, top + 1, w - r / 2, top + 1);
                 break;
             }
             case DANGER_SOLID: {
-                Color top = hover ? new Color(0xFF, 0x8A, 0x9C) : new Color(0xF2, 0x5D, 0x74);
+                Color topColor = hover ? new Color(0xFF, 0x8A, 0x9C) : new Color(0xF2, 0x5D, 0x74);
                 Color bottom = press ? new Color(0xB3, 0x2D, 0x42) : new Color(0xD6, 0x3C, 0x55);
                 if (!enabled) {
-                    top = new Color(0x4A, 0x33, 0x3A);
+                    topColor = new Color(0x4A, 0x33, 0x3A);
                     bottom = new Color(0x36, 0x26, 0x2C);
                 }
-                g2.setPaint(new GradientPaint(0, 0, top, 0, h, bottom));
-                g2.fillRoundRect(0, 0, w, h - 2, r, r);
+                g2.setPaint(new GradientPaint(0, top, topColor, 0, h + top, bottom));
+                g2.fillRoundRect(0, top, w, h - 2, r, r);
                 break;
             }
             case SOFT:
                 fill = new Color(Theme.ACCENT.getRed(), Theme.ACCENT.getGreen(), Theme.ACCENT.getBlue(),
-                        hover ? 64 : 40);
+                        40 + Math.round(32 * hoverMix));
                 if (!enabled) {
                     fill = new Color(255, 255, 255, 16);
                 }
                 border = Theme.alpha(Theme.ACCENT, enabled ? 120 : 40);
                 g2.setColor(fill);
-                g2.fillRoundRect(0, 0, w, h - 1, r, r);
+                g2.fillRoundRect(0, top, w, h - 1, r, r);
                 break;
             case DANGER:
                 fill = new Color(0xFF, 0x6B, 0x81, hover ? 54 : 30);
                 border = new Color(0xFF, 0x6B, 0x81, enabled ? 120 : 40);
                 g2.setColor(fill);
-                g2.fillRoundRect(0, 0, w, h - 1, r, r);
+                g2.fillRoundRect(0, top, w, h - 1, r, r);
                 break;
             default:
-                g2.setColor(new Color(255, 255, 255, hover ? 30 : 14));
-                g2.fillRoundRect(0, 0, w, h - 1, r, r);
-                border = new Color(255, 255, 255, hover ? 60 : 34);
+                g2.setColor(new Color(255, 255, 255, 14 + Math.round(22 * hoverMix)));
+                g2.fillRoundRect(0, top, w, h - 1, r, r);
+                border = new Color(255, 255, 255, 34 + Math.round(34 * hoverMix));
                 break;
         }
 
         if (border != null) {
             g2.setColor(border);
             g2.setStroke(new BasicStroke(1f));
-            g2.drawRoundRect(0, 0, w - 1, h - 1, r, r);
+            g2.drawRoundRect(0, top, w - 1, h - 1, r, r);
+        }
+        if (hasFocus() && enabled) {
+            g2.setColor(Theme.alpha(Theme.ACCENT, 190));
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawRoundRect(2, 2 + top, w - 5, h - 6, Math.max(2, r - 2), Math.max(2, r - 2));
         }
         g2.dispose();
 

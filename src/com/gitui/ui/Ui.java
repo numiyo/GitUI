@@ -58,6 +58,10 @@ public final class Ui {
         UIManager.put("Component.innerFocusWidth", 1);
         UIManager.put("Component.arrowType", "chevron");
         UIManager.put("Component.focusColor", Theme.mix(Theme.ACCENT, new Color(0x0C, 0x14, 0x0F), 0.35f));
+        UIManager.put("Slider.trackColor", Theme.alpha(Theme.ACCENT, 90));
+        UIManager.put("Slider.thumbColor", Theme.ACCENT);
+        UIManager.put("Slider.focusedThumbColor", Theme.mix(Theme.ACCENT, Color.WHITE, 0.16f));
+        UIManager.put("Slider.hoverThumbColor", Theme.mix(Theme.ACCENT, Color.WHITE, 0.10f));
         UIManager.put("Component.borderColor", new Color(255, 255, 255, 36));
         UIManager.put("Component.disabledBorderColor", new Color(255, 255, 255, 16));
 
@@ -145,6 +149,37 @@ public final class Ui {
     }
 
     public static void applyAccent() {
+        Color field = Theme.themeIndex == 1 ? new Color(0x10, 0x16, 0x22) : new Color(0xFA, 0xFC, 0xFA);
+        Color base = Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK;
+        Color selected = Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 75 : 55);
+        UIManager.put("Panel.background", Theme.PANEL_DARK_2);
+        UIManager.put("OptionPane.background", Theme.PANEL_DARK_2);
+        UIManager.put("OptionPane.messageForeground", Theme.TEXT);
+        UIManager.put("TextField.background", field);
+        UIManager.put("TextField.foreground", Theme.TEXT);
+        UIManager.put("PasswordField.background", field);
+        UIManager.put("PasswordField.foreground", Theme.TEXT);
+        UIManager.put("TextArea.background", field);
+        UIManager.put("TextArea.foreground", Theme.TEXT);
+        UIManager.put("TextPane.background", field);
+        UIManager.put("EditorPane.background", field);
+        UIManager.put("ComboBox.background", field);
+        UIManager.put("ComboBox.foreground", Theme.TEXT);
+        UIManager.put("ComboBox.buttonBackground", field);
+        UIManager.put("ComboBox.buttonArrowColor", Theme.SUBTEXT);
+        UIManager.put("ComboBox.borderColor", Theme.alpha(Theme.ACCENT, 110));
+        UIManager.put("ComboBox.popupBackground", field);
+        UIManager.put("ComboBox.selectionBackground", selected);
+        UIManager.put("ComboBox.selectionForeground", Theme.TEXT);
+        UIManager.put("Table.background", base);
+        UIManager.put("Table.foreground", Theme.TEXT);
+        UIManager.put("Table.selectionBackground", selected);
+        UIManager.put("Table.selectionForeground", Theme.TEXT);
+        UIManager.put("TableHeader.background", base);
+        UIManager.put("List.background", base);
+        UIManager.put("List.foreground", Theme.TEXT);
+        UIManager.put("List.selectionBackground", selected);
+        UIManager.put("List.selectionForeground", Theme.TEXT);
         UIManager.put("Component.focusColor", Theme.mix(Theme.ACCENT, new Color(0x0C, 0x14, 0x0F), 0.35f));
         UIManager.put("TextField.focusedBorderColor", Theme.ACCENT);
         UIManager.put("PasswordField.focusedBorderColor", Theme.ACCENT);
@@ -276,9 +311,9 @@ public final class Ui {
     public static void styleTable(JTable table) {
         table.setFont(Theme.font(12));
         table.setForeground(Theme.TEXT);
-        table.setBackground(new Color(0x0A, 0x11, 0x0D));
-        table.setSelectionBackground(new Color(0x26, 0x38, 0x2C));
-        table.setSelectionForeground(Color.WHITE);
+        table.setBackground(Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK);
+        table.setSelectionBackground(Theme.alpha(Theme.ACCENT, 70));
+        table.setSelectionForeground(Theme.TEXT);
         table.setRowHeight(37);
         table.setShowGrid(false);
         table.setIntercellSpacing(new Dimension(0, 0));
@@ -292,7 +327,7 @@ public final class Ui {
                 super.getTableCellRendererComponent(t, value, selected, false, row, column);
                 setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
                 setFont(Theme.font(12));
-                setForeground(selected ? Color.WHITE : Theme.TEXT);
+                setForeground(selected ? Theme.TEXT : Theme.TEXT);
                 return this;
             }
 
@@ -306,14 +341,14 @@ public final class Ui {
         JTableHeader header = table.getTableHeader();
         header.setFont(Theme.font(11).deriveFont(Font.BOLD));
         header.setForeground(Theme.SUBTEXT);
-        header.setBackground(new Color(0x0A, 0x11, 0x0D));
+        header.setBackground(Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK);
         header.setPreferredSize(new Dimension(10, 36));
         header.setReorderingAllowed(false);
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(255, 255, 255, 22)));
     }
 
     public static void styleList(JList<?> list) {
-        list.setBackground(new Color(0x0A, 0x11, 0x0D));
+        list.setBackground(Theme.themeIndex == 1 ? new Color(0x0A, 0x0F, 0x17) : Theme.PANEL_DARK);
         list.setForeground(Theme.TEXT);
         list.setFont(Theme.font(12));
         list.setSelectionBackground(new Color(0x26, 0x38, 0x2C));

@@ -30,6 +30,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.net.URL;
+import java.net.URLConnection;
+import javax.imageio.ImageIO;
 
 /**
  * README 工作室：本地 Markdown 编辑器 + 实时预览 + 一键提交推送。
@@ -37,10 +44,20 @@ import java.util.List;
  */
 public class MarkdownPanel extends JPanel implements ScreenPanel {
 
+    private static final ConcurrentMap<String, File> IMAGE_CACHE = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> IMAGE_LOADING = ConcurrentHashMap.newKeySet();
+    private static final ExecutorService IMAGE_EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
+        Thread thread = new Thread(runnable, "gitui-readme-images");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private final JTextArea editor = new JTextArea();
     private final JEditorPane preview = new JEditorPane();
+    private final HTMLEditorKit previewKit = new HTMLEditorKit();
     private final JLabel pathLabel = Ui.muted("请先打开或克隆仓库");
     private final JLabel statLabel = Ui.muted("");
+    private PillButton signatureButton;
     private File readme;
     private Timer refreshTimer;
 
@@ -70,10 +87,10 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
         PillButton tidy = new PillButton("整理排版", VectorIcons.Kind.SPARK, PillButton.Style.GHOST);
         tidy.addActionListener(e -> tidy());
         final PillButton sign = new PillButton("署名 GitUI", VectorIcons.Kind.CHECK, PillButton.Style.GHOST);
+        signatureButton = sign;
         sign.setToolTipText("在 README 末尾加一行「本仓库使用 GitUI 进行版本管理」");
         sign.addActionListener(e -> {
-            boolean on = !"true".equals(com.gitui.data.Db.getSetting("readme.signature", "false"));
-            com.gitui.data.Db.putSetting("readme.signature", String.valueOf(on));
+            boolean on = !com.gitui.core.ReadmeSignature.present(editor.getText());
             sign.setText(on ? "已署名 GitUI" : "署名 GitUI");
             sign.setForeground(on ? Theme.ACCENT : Theme.SUBTEXT);
             String text = editor.getText();
@@ -84,10 +101,7 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
             }
             refreshPreview();
         });
-        if ("true".equals(com.gitui.data.Db.getSetting("readme.signature", "false"))) {
-            sign.setText("已署名 GitUI");
-            sign.setForeground(Theme.ACCENT);
-        }
+        updateSignatureButton(false);
         PillButton commit = new PillButton("保存并提交", VectorIcons.Kind.CHECK, PillButton.Style.SOFT);
         commit.addActionListener(e -> saveAndCommit());
         actions.add(statLabel);
@@ -107,28 +121,30 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
         card.setBorder(new EmptyBorder(14, 16, 14, 16));
         card.add(buildToolbar(), BorderLayout.NORTH);
 
-        editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        editor.setFont(Theme.mono(Math.round(13 * Theme.fontScale), false));
         editor.setTabSize(2);
         editor.setLineWrap(true);
         editor.setWrapStyleWord(true);
         editor.setForeground(Theme.TEXT);
-        editor.setBackground(new Color(0x0C, 0x14, 0x0F));
+        Color editorSurface = Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2;
+        editor.setBackground(editorSurface);
         editor.setCaretColor(Theme.TEXT);
         editor.setBorder(new EmptyBorder(10, 12, 10, 12));
 
         preview.setEditable(false);
         preview.setContentType("text/html");
-        preview.setEditorKit(new HTMLEditorKit());
+        preview.setEditorKit(previewKit);
         preview.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-        preview.setBackground(new Color(0x0C, 0x14, 0x0F));
+        preview.setBackground(editorSurface);
+        preview.setOpaque(true);
         preview.setBorder(new EmptyBorder(10, 12, 10, 12));
 
         JScrollPane left = new JScrollPane(editor);
         left.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 26)));
-        left.getViewport().setBackground(new Color(0x0C, 0x14, 0x0F));
+        left.getViewport().setBackground(editorSurface);
         JScrollPane right = new JScrollPane(preview);
         right.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 26)));
-        right.getViewport().setBackground(new Color(0x0C, 0x14, 0x0F));
+        right.getViewport().setBackground(editorSurface);
 
         JPanel columns = new JPanel(new GridLayout(1, 2, 12, 0));
         columns.setOpaque(false);
@@ -207,6 +223,7 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
         } catch (Exception e) {
             Ui.error(this, "读取失败", e.getMessage());
         }
+        updateSignatureButton(true);
         editor.setCaretPosition(0);
         refreshPreview();
     }
@@ -235,29 +252,107 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
     private void refreshPreview() {
         String text = editor.getText();
         statLabel.setText(text.split("\n", -1).length + " 行 · " + text.length() + " 字");
-        preview.setText(html(Markdown.toHtml(text, AppContext.repoDir())));
+        javax.swing.text.html.HTMLDocument document = (javax.swing.text.html.HTMLDocument) previewKit.createDefaultDocument();
+        File baseDir = AppContext.repoDir();
+        if (baseDir != null) {
+            try { document.setBase(baseDir.toURI().toURL()); } catch (Exception ignored) { }
+        }
+        preview.setDocument(document);
+        preview.setText(html(prepareImages(Markdown.toHtml(text, baseDir))));
         preview.setCaretPosition(0);
     }
 
+    private String prepareImages(String content) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(<img\\s+src=')([^']+)('.*?>)",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(content);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String url = matcher.group(2);
+            File cached = IMAGE_CACHE.get(url);
+            if (cached != null && cached.isFile()) {
+                matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(
+                        matcher.group(1) + cached.toURI().toString() + matcher.group(3)));
+            } else if (url.startsWith("http://") || url.startsWith("https://")) {
+                queueImage(url);
+                String alt = extractAlt(matcher.group(3));
+                matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(
+                        "<span class='imageBadge'>" + alt + " · 图片加载中</span>"));
+            } else {
+                matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(matcher.group()));
+            }
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static String extractAlt(String attributes) {
+        java.util.regex.Matcher alt = java.util.regex.Pattern.compile("alt='([^']*)'").matcher(attributes);
+        return alt.find() ? alt.group(1) : "图片";
+    }
+
+    private void queueImage(String url) {
+        if (!IMAGE_LOADING.add(url)) return;
+        IMAGE_EXECUTOR.execute(() -> {
+            try {
+                URLConnection connection = new URL(url).openConnection();
+                connection.setConnectTimeout(7000);
+                connection.setReadTimeout(7000);
+                connection.setRequestProperty("User-Agent", "GitUI README Preview");
+                String contentType = connection.getContentType();
+                if (contentType != null && !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) return;
+                java.awt.image.BufferedImage image = ImageIO.read(connection.getInputStream());
+                if (image == null) return;
+                File cacheDir = new File(System.getProperty("java.io.tmpdir"), "gitui-image-cache");
+                if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) return;
+                File target = new File(cacheDir, Integer.toHexString(url.hashCode()) + ".png");
+                ImageIO.write(image, "png", target);
+                IMAGE_CACHE.put(url, target);
+            } catch (Exception ignored) {
+                // Keep alt text as a readable fallback when offline or when a format is unsupported.
+            } finally {
+                IMAGE_LOADING.remove(url);
+                javax.swing.SwingUtilities.invokeLater(this::refreshPreview);
+            }
+        });
+    }
+
     private String html(String body) {
+        String text = color(Theme.TEXT);
+        String subtext = color(Theme.SUBTEXT);
+        String muted = color(Theme.MUTED);
+        String surface = color(Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2);
+        String line = color(Theme.alpha(Theme.ACCENT, 100));
         return "<html><head><style>"
-                + "body{font-family:'Microsoft YaHei',sans-serif;color:#F2EEE6;background:#0D110F;"
-                + "font-size:13px;line-height:1.9;margin:14px 16px;}"
-                + "h1{font-family:'SimSun',serif;font-size:23px;color:#F2EEE6;font-weight:bold;"
-                + "border-bottom:1px solid #2C332C;padding-bottom:8px;letter-spacing:1px;}"
-                + "h2{font-family:'SimSun',serif;font-size:18px;color:#F2EEE6;margin-top:22px;}"
-                + "h3{font-family:'SimSun',serif;font-size:15px;color:#D8D2C6;}"
-                + "p{margin:10px 0;color:#C9C3B8;}"
-                + "code{background:#151A15;color:#A9C4A2;font-family:Consolas;font-size:12px;}"
-                + "pre{background:#11160F;color:#C9D4C4;padding:12px;font-family:Consolas;"
-                + "font-size:12px;border-left:2px solid #3A463A;}"
-                + "blockquote{border-left:2px solid #A9C4A2;color:#9E988C;margin-left:0;"
+                + "body{font-family:'Microsoft YaHei',sans-serif;color:" + text + ";background:" + surface + ";"
+                + "font-size:" + Math.round(13 * Theme.fontScale) + "px;line-height:1.9;margin:14px 16px;}"
+                + "h1{font-family:'SimSun',serif;font-size:" + Math.round(23 * Theme.fontScale) + "px;color:" + text + ";font-weight:bold;"
+                + "border-bottom:1px solid " + line + ";padding-bottom:8px;letter-spacing:1px;}"
+                + "h2{font-family:'SimSun',serif;font-size:18px;color:" + text + ";margin-top:22px;}"
+                + "h3{font-family:'SimSun',serif;font-size:15px;color:" + subtext + ";}"
+                + "p{margin:10px 0;color:" + subtext + ";}"
+                + "code{background:" + line + ";color:" + Theme.ACCENT_DEEP + ";font-family:Consolas;font-size:12px;}"
+                + "pre{background:" + surface + ";color:" + text + ";padding:12px;font-family:Consolas;"
+                + "font-size:12px;border-left:2px solid " + line + ";}"
+                + "blockquote{border-left:2px solid " + Theme.ACCENT + ";color:" + muted + ";margin-left:0;"
                 + "padding-left:12px;font-style:italic;}"
-                + "a{color:#A9C4A2;} li{color:#C9C3B8;margin:4px 0;}"
-                + "table{border-collapse:collapse;} td{border:1px solid #2C332C;padding:5px 10px;}"
-                + "hr{border:none;border-top:1px solid #2C332C;}"
-                + "img{max-width:100%;}"
+                + "a{color:" + Theme.ACCENT_DEEP + ";} li{color:" + subtext + ";margin:4px 0;}"
+                + "table{border-collapse:collapse;} td{border:1px solid " + line + ";padding:5px 10px;}"
+                + "hr{border:none;border-top:1px solid " + line + ";}"
+                + "img{max-width:100%;height:auto;}"
+                + ".imageBadge{display:inline-block;background:" + line + ";color:" + text
+                + ";padding:5px 10px;border-radius:6px;font-weight:bold;}"
                 + "</style></head><body>" + body + "</body></html>";
+    }
+
+    private static String color(Color value) {
+        return String.format("#%02X%02X%02X", value.getRed(), value.getGreen(), value.getBlue());
+    }
+
+    private void updateSignatureButton(boolean fromCurrentDocument) {
+        if (signatureButton == null) return;
+        boolean signed = com.gitui.core.ReadmeSignature.present(editor.getText());
+        signatureButton.setText(signed ? "已署名 GitUI" : "署名 GitUI");
+        signatureButton.setForeground(signed ? Theme.ACCENT : Theme.SUBTEXT);
     }
 
     // ------------------------------------------------------------------ 操作
@@ -454,11 +549,15 @@ public class MarkdownPanel extends JPanel implements ScreenPanel {
                 String alt = image.group(1);
                 String src = image.group(2);
                 String resolved = src;
+                if (src.startsWith("https://img.shields.io/") && !src.matches("(?i).*\\.(png|gif|jpe?g)(\\?.*)?$")) {
+                    int query = src.indexOf('?');
+                    resolved = query < 0 ? src + ".png" : src.substring(0, query) + ".png" + src.substring(query);
+                }
                 if (repoDir != null && !src.startsWith("http") && !src.startsWith("file:")) {
                     resolved = new File(repoDir, src).toURI().toString();
                 }
                 image.appendReplacement(buffer, "<br/><img src='" + resolved + "' alt='" + alt
-                        + "' style='max-width:100%'/><br/>");
+                        + "' title='" + alt + "' style='max-width:100%;height:auto'/><br/>");
             }
             image.appendTail(buffer);
             value = buffer.toString();

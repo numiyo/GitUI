@@ -17,6 +17,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.border.EmptyBorder;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -43,8 +44,9 @@ import java.util.List;
  */
 public class SettingsPanel extends JPanel implements ScreenPanel {
 
-    private final List<AccentOption> accentOptions = new ArrayList<>();
-    private final JLabel accentHint = Ui.muted("");
+    private final List<ThemeOption> themeOptions = new ArrayList<>();
+    private final JLabel themeHint = Ui.muted("");
+    private final JLabel fontValue = Ui.label("100%", 12, Font.BOLD, Theme.ACCENT);
 
     public SettingsPanel() {
         super(new BorderLayout(0, 14));
@@ -70,8 +72,8 @@ public class SettingsPanel extends JPanel implements ScreenPanel {
         JPanel actions = new JPanel();
         actions.setOpaque(false);
         actions.setLayout(new BoxLayout(actions, BoxLayout.X_AXIS));
-        PillButton reset = new PillButton("恢复默认主题", VectorIcons.Kind.REFRESH, PillButton.Style.GHOST);
-        reset.addActionListener(e -> applyAccent(0));
+        PillButton reset = new PillButton("恢复默认外观", VectorIcons.Kind.REFRESH, PillButton.Style.GHOST);
+        reset.addActionListener(e -> { applyTheme(0); applyFontScale(100); });
         actions.add(reset);
         header.add(actions, BorderLayout.EAST);
         return header;
@@ -91,24 +93,56 @@ public class SettingsPanel extends JPanel implements ScreenPanel {
         GlassPanel card = new GlassPanel(new BorderLayout(0, 14));
         card.radius(18).tint(20);
         card.setBorder(new EmptyBorder(16, 20, 14, 20));
-        card.add(Ui.cardHeader("外观主题", "强调色会应用到全局界面，立即生效"), BorderLayout.NORTH);
+        card.add(Ui.cardHeader("外观主题", "选择界面配色与文字大小，即时应用到整个应用"), BorderLayout.NORTH);
 
-        JPanel options = new JPanel(new GridLayout(1, 3, 12, 0));
+        JPanel body = new JPanel();
+        body.setOpaque(false);
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        JPanel options = new JPanel(new GridLayout(1, 3, 10, 0));
         options.setOpaque(false);
-        for (int i = 0; i < Theme.ACCENTS.length; i++) {
-            AccentOption option = new AccentOption(i, Theme.ACCENT_NAMES[i], Theme.ACCENTS[i]);
-            accentOptions.add(option);
+        String[] names = {"若叶青", "炫酷黑", "冷静白"};
+        String[] descriptions = {"青绿 · 淡黄", "深色 · 荧青", "浅色 · 静谧"};
+        Color[] swatches = {new Color(0x79, 0xC7, 0xA0), new Color(0x67, 0xE0, 0xBE),
+                new Color(0x76, 0xA9, 0x88)};
+        for (int i = 0; i < names.length; i++) {
+            ThemeOption option = new ThemeOption(i, names[i], descriptions[i], swatches[i]);
+            themeOptions.add(option);
             options.add(option);
         }
-        card.add(options, BorderLayout.CENTER);
+        body.add(options);
+        body.add(Box.createVerticalStrut(16));
 
-        JPanel footer = new JPanel();
+        JPanel fontHeader = new JPanel(new BorderLayout(8, 0));
+        fontHeader.setOpaque(false);
+        fontHeader.add(Ui.label("界面字体大小", 12, Font.BOLD, Theme.SUBTEXT), BorderLayout.WEST);
+        fontHeader.add(fontValue, BorderLayout.EAST);
+        body.add(fontHeader);
+        JSlider slider = new JSlider(85, 130, Math.round(Theme.fontScale * 100));
+        slider.setOpaque(false);
+        slider.setMajorTickSpacing(15);
+        slider.setMinorTickSpacing(5);
+        slider.setPaintTicks(true);
+        slider.setFocusable(false);
+        slider.setToolTipText("调整全局界面字号：85% 至 130%");
+        slider.addChangeListener(e -> {
+            int value = slider.getValue();
+            fontValue.setText(value + "%");
+            if (!slider.getValueIsAdjusting()) applyFontScale(value);
+        });
+        body.add(slider);
+        JPanel scaleLabels = new JPanel(new BorderLayout());
+        scaleLabels.setOpaque(false);
+        scaleLabels.add(Ui.muted("紧凑"), BorderLayout.WEST);
+        scaleLabels.add(Ui.muted("舒适"), BorderLayout.CENTER);
+        scaleLabels.add(Ui.muted("大字"), BorderLayout.EAST);
+        body.add(scaleLabels);
+        card.add(body, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
-        footer.setLayout(new BoxLayout(footer, BoxLayout.X_AXIS));
-        footer.add(accentHint);
-        footer.add(Box.createHorizontalGlue());
+        footer.add(themeHint, BorderLayout.WEST);
         card.add(footer, BorderLayout.SOUTH);
-        refreshAccentState();
+        refreshThemeState();
         return card;
     }
 
@@ -280,28 +314,46 @@ public class SettingsPanel extends JPanel implements ScreenPanel {
 
     @Override
     public void onShow() {
-        refreshAccentState();
+        refreshThemeState();
     }
 
-    private void applyAccent(int index) {
-        if (Theme.accentIndex == index) {
-            refreshAccentState();
+    private void applyTheme(int index) {
+        if (Theme.themeIndex == index) {
+            refreshThemeState();
             return;
         }
-        Theme.setAccent(index);
+        Color oldText = Theme.TEXT;
+        Color oldSubtext = Theme.SUBTEXT;
+        Color oldMuted = Theme.MUTED;
+        Theme.setTheme(index);
         Ui.applyAccent();
-        Db.putSetting("accent", String.valueOf(index));
-        refreshAccentState();
+        Db.putSetting("theme", String.valueOf(index));
+        refreshThemeState();
         MainFrame frame = AppContext.mainFrame();
         if (frame != null) {
             frame.reloadScreens();
+            frame.refreshTheme(oldText, oldSubtext, oldMuted);
         }
-        AppContext.toast("已切换主题：" + Theme.ACCENT_NAMES[index], true);
+        AppContext.toast("已切换主题：" + new String[]{"若叶青", "炫酷黑", "冷静白"}[index], true);
     }
 
-    private void refreshAccentState() {
-        accentHint.setText("当前强调色：" + Theme.ACCENT_NAMES[Theme.accentIndex]);
-        for (AccentOption option : accentOptions) {
+    private void applyFontScale(int percent) {
+        float oldScale = Theme.fontScale;
+        Theme.setFontScale(percent / 100f);
+        Db.putSetting("font.scale", String.valueOf(percent));
+        fontValue.setText(percent + "%");
+        MainFrame frame = AppContext.mainFrame();
+        if (frame != null) {
+            frame.applyFontScale(oldScale, Theme.fontScale);
+            frame.revalidate();
+            frame.repaint();
+        }
+    }
+
+    private void refreshThemeState() {
+        String[] names = {"若叶青", "炫酷黑", "冷静白"};
+        themeHint.setText("当前主题：" + names[Theme.themeIndex]);
+        for (ThemeOption option : themeOptions) {
             option.repaint();
         }
     }
@@ -335,24 +387,26 @@ public class SettingsPanel extends JPanel implements ScreenPanel {
         }
     }
 
-    private static final class AccentOption extends JComponent {
+    private static final class ThemeOption extends JComponent {
         private final int index;
         private final String name;
+        private final String description;
         private final Color color;
 
-        AccentOption(int index, String name, Color color) {
+        ThemeOption(int index, String name, String description, Color color) {
             this.index = index;
             this.name = name;
+            this.description = description;
             this.color = color;
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setToolTipText("使用" + name + "作为全局强调色");
+            setToolTipText("切换到" + name + "主题");
             addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
                     SettingsPanel panel = (SettingsPanel) javax.swing.SwingUtilities
-                            .getAncestorOfClass(SettingsPanel.class, AccentOption.this);
+                            .getAncestorOfClass(SettingsPanel.class, ThemeOption.this);
                     if (panel != null) {
-                        panel.applyAccent(AccentOption.this.index);
+                        panel.applyTheme(ThemeOption.this.index);
                     }
                 }
             });
@@ -360,14 +414,14 @@ public class SettingsPanel extends JPanel implements ScreenPanel {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(120, 96);
+            return new Dimension(120, 112);
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            boolean selected = Theme.accentIndex == index;
+            boolean selected = Theme.themeIndex == index;
             int w = getWidth();
             int h = getHeight();
             g2.setColor(selected ? Theme.alpha(color, 26) : new Color(255, 255, 255, 8));
@@ -377,25 +431,37 @@ public class SettingsPanel extends JPanel implements ScreenPanel {
             g2.drawRoundRect(0, 0, w - 1, h - 1, 16, 16);
 
             int cx = w / 2;
-            int cy = 36;
-            g2.setColor(Theme.alpha(color, 54));
-            g2.fillOval(cx - 23, cy - 23, 46, 46);
+            int cy = 34;
+            Color sampleBg = index == 0 ? new Color(0xD1, 0xE9, 0xDE)
+                    : index == 1 ? new Color(0x0A, 0x10, 0x18) : new Color(0xF4, 0xF7, 0xF4);
+            Color samplePanel = index == 0 ? new Color(0xF4, 0xF8, 0xF2)
+                    : index == 1 ? new Color(0x1A, 0x25, 0x33) : Color.WHITE;
+            g2.setColor(Theme.alpha(color, selected ? 55 : 32));
+            g2.fillRoundRect(cx - 28, cy - 21, 56, 42, 9, 9);
+            g2.setColor(sampleBg);
+            g2.fillRoundRect(cx - 25, cy - 18, 50, 36, 7, 7);
+            g2.setColor(samplePanel);
+            g2.fillRoundRect(cx - 20, cy - 11, 39, 22, 5, 5);
             g2.setColor(color);
-            g2.fillOval(cx - 16, cy - 16, 32, 32);
-            g2.setColor(Theme.alpha(Color.WHITE, 150));
-            g2.setStroke(new BasicStroke(1.4f));
-            g2.drawOval(cx - 16, cy - 16, 32, 32);
+            g2.fillRoundRect(cx - 16, cy - 7, 11, 3, 2, 2);
+            g2.setColor(index == 1 ? new Color(0x91, 0xA5, 0xA2) : new Color(0x8B, 0x9B, 0x91));
+            g2.fillRoundRect(cx - 16, cy, 26, 2, 2, 2);
+            g2.fillRoundRect(cx - 16, cy + 5, 20, 2, 2, 2);
             if (selected) {
-                g2.setColor(Color.WHITE);
+                g2.setColor(index == 1 ? Color.WHITE : Theme.TEXT);
                 g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.drawLine(cx - 6, cy, cx - 1, cy + 5);
-                g2.drawLine(cx - 1, cy + 5, cx + 7, cy - 5);
+                g2.drawLine(w - 18, 10, w - 14, 14);
+                g2.drawLine(w - 14, 14, w - 8, 7);
             }
 
             g2.setFont(Theme.font(12).deriveFont(Font.BOLD));
             g2.setColor(selected ? Theme.TEXT : Theme.SUBTEXT);
             FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(name, (w - fm.stringWidth(name)) / 2, h - 16);
+            g2.drawString(name, (w - fm.stringWidth(name)) / 2, h - 30);
+            g2.setFont(Theme.font(10));
+            FontMetrics dfm = g2.getFontMetrics();
+            g2.setColor(Theme.MUTED);
+            g2.drawString(description, (w - dfm.stringWidth(description)) / 2, h - 12);
             g2.dispose();
         }
     }

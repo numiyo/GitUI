@@ -31,7 +31,7 @@ public final class HelpDialog {
         dialog.setUndecorated(true);
 
         JPanel root = new JPanel(new BorderLayout(0, 12));
-        root.setBackground(new Color(0x0C, 0x14, 0x0F));
+        root.setBackground(Theme.PANEL_DARK_2);
         root.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(255, 255, 255, 34)),
                 new EmptyBorder(20, 22, 16, 22)));
@@ -79,14 +79,14 @@ public final class HelpDialog {
     private static JScrollPane page(String html) {
         JEditorPane pane = new JEditorPane("text/html", html);
         pane.setEditable(false);
-        pane.setBackground(new Color(0x0A, 0x11, 0x0D));
+        pane.setBackground(Theme.PANEL_DARK);
         pane.setForeground(Theme.TEXT);
         pane.setBorder(new EmptyBorder(12, 14, 12, 14));
         pane.setCaretPosition(0);
         JScrollPane scroll = new JScrollPane(pane);
         scroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 30)));
         scroll.getVerticalScrollBar().setUnitIncrement(18);
-        scroll.getViewport().setBackground(new Color(0x0A, 0x11, 0x0D));
+        scroll.getViewport().setBackground(Theme.PANEL_DARK);
         return scroll;
     }
 

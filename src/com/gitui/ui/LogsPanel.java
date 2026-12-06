@@ -260,7 +260,8 @@ public class LogsPanel extends JPanel implements ScreenPanel {
         JTextArea area = new JTextArea();
         area.setEditable(false);
         area.setFont(Theme.font(12));
-        area.setBackground(new Color(0x0C, 0x14, 0x0F));
+        Color detailSurface = Theme.themeIndex == 1 ? new Color(0x0C, 0x12, 0x1B) : Theme.PANEL_DARK_2;
+        area.setBackground(detailSurface);
         area.setForeground(Theme.TEXT);
         area.setBorder(new EmptyBorder(10, 12, 10, 12));
         area.setLineWrap(true);
@@ -273,6 +274,7 @@ public class LogsPanel extends JPanel implements ScreenPanel {
                 + "仓库：" + entry.getRepo() + "\n\n"
                 + "详情：\n" + (entry.getDetail() == null ? "" : entry.getDetail()));
         JScrollPane scroll = new JScrollPane(area);
+        scroll.getViewport().setBackground(detailSurface);
         scroll.setPreferredSize(new Dimension(560, 280));
         scroll.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 26)));
         JOptionPane.showMessageDialog(this, scroll, "日志详情", JOptionPane.PLAIN_MESSAGE);

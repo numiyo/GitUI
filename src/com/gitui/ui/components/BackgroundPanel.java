@@ -41,6 +41,7 @@ public class BackgroundPanel extends JPanel {
     private int cacheW;
     private int cacheH;
     private int cacheAccent;
+    private int cacheTheme = -1;
     private Timer breathe;
     private float phase;
 
@@ -81,11 +82,12 @@ public class BackgroundPanel extends JPanel {
             return;
         }
         int accent = Theme.ACCENT.getRGB();
-        if (cache == null || cacheW != w || cacheH != h || cacheAccent != accent) {
+        if (cache == null || cacheW != w || cacheH != h || cacheAccent != accent || cacheTheme != Theme.themeIndex) {
             cache = build(w, h);
             cacheW = w;
             cacheH = h;
             cacheAccent = accent;
+            cacheTheme = Theme.themeIndex;
         }
         g.drawImage(cache, 0, 0, null);
 
@@ -99,9 +101,10 @@ public class BackgroundPanel extends JPanel {
                 new Color[]{new Color(0xD8, 0xE8, 0xD4, 18), new Color(0xB8, 0xD1, 0xBD, 7),
                         new Color(0, 0, 0, 0)}, MultipleGradientPaint.CycleMethod.NO_CYCLE));
         g2.fillOval(moonX - moonSize * 2, moonY - moonSize * 2, moonSize * 4, moonSize * 4);
-        g2.setColor(new Color(0xD7, 0xE4, 0xCE, 44));
+        g2.setColor(new Color(0xD7, 0xE4, 0xCE, Theme.themeIndex == 1 ? 44 : 24));
         g2.fillOval(moonX - moonSize / 2, moonY - moonSize / 2, moonSize, moonSize);
-        g2.setColor(new Color(0x0C, 0x14, 0x0F, 176));
+        g2.setColor(Theme.themeIndex == 1 ? new Color(0x0C, 0x14, 0x0F, 176)
+                : new Color(0xD1, 0xE9, 0xDE, 105));
         g2.fillOval(moonX - moonSize / 5, moonY - moonSize * 3 / 5, moonSize, moonSize);
 
         // A slender sakura branch frames the right edge without crossing the content area.
@@ -148,15 +151,21 @@ public class BackgroundPanel extends JPanel {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // 黄昏天幕：墨蓝 → 青灰 → 深墨
+        if (Theme.themeIndex == 2) {
+            g.setPaint(new GradientPaint(0, 0, new Color(0xF4, 0xF8, 0xF5),
+                    w, h, new Color(0xE3, 0xEE, 0xE8)));
+            g.fillRect(0, 0, w, h);
+        } else if (Theme.themeIndex == 0) {
+            g.setPaint(new GradientPaint(0, 0, new Color(0xA9, 0xD8, 0xC7),
+                    w * 0.88f, h, new Color(0xE9, 0xDD, 0xB2)));
+            g.fillRect(0, 0, w, h);
+        } else {
+        // 炫酷黑：深墨蓝到石墨色
         float[] stops = {0f, 0.42f, 0.60f, 0.66f, 0.82f, 1f};
         Color[] colors = {
-                new Color(0x06, 0x0A, 0x07),
-                new Color(0x0E, 0x18, 0x11),
-                new Color(0x16, 0x25, 0x19),
-                new Color(0x13, 0x21, 0x17),
-                new Color(0x0B, 0x14, 0x0E),
-                new Color(0x05, 0x08, 0x06),
+                new Color(0x06, 0x08, 0x0D), new Color(0x0B, 0x12, 0x1B),
+                new Color(0x12, 0x1C, 0x29), new Color(0x10, 0x19, 0x25),
+                new Color(0x0A, 0x10, 0x18), new Color(0x05, 0x08, 0x0D),
         };
         for (int y = 0; y < h; y++) {
             float t = y / (float) h;
@@ -172,11 +181,12 @@ public class BackgroundPanel extends JPanel {
             g.setColor(new Color(r, gg, b));
             g.drawLine(0, y, w, y);
         }
+        }
 
         // 底纹：极低透明度插画，只提供颗粒与色温
         if (ART != null) {
             Composite old = g.getComposite();
-            g.setComposite(AlphaComposite.SrcOver.derive(0.14f));
+            g.setComposite(AlphaComposite.SrcOver.derive(Theme.themeIndex == 1 ? 0.14f : 0.055f));
             double scale = Math.max(w / (double) ART.getWidth(), h / (double) ART.getHeight());
             int dw = (int) (ART.getWidth() * scale) + 2;
             int dh = (int) (ART.getHeight() * scale) + 2;
@@ -188,13 +198,13 @@ public class BackgroundPanel extends JPanel {
         g.setPaint(new RadialGradientPaint(
                 new Point((int) (w * 0.58f), (int) (h * 0.62f)), Math.max(w, h) * 0.52f,
                 new float[]{0f, 1f},
-                new Color[]{Theme.alpha(Theme.ACCENT, 46), new Color(0, 0, 0, 0)},
+                new Color[]{Theme.alpha(Theme.ACCENT, Theme.themeIndex == 1 ? 46 : 30), new Color(0, 0, 0, 0)},
                 MultipleGradientPaint.CycleMethod.NO_CYCLE));
         g.fillRect(0, 0, w, h);
 
         // 天地交界的一条极细亮线
-        g.setPaint(new GradientPaint(0, (float) (h * 0.615f), new Color(0, 0, 0, 0),
-                w * 0.5f, (float) (h * 0.615f), Theme.alpha(Theme.ACCENT, 60), true));
+        g.setPaint(new GradientPaint(0, (float) (h * 0.615f), new Color(255, 255, 255, 0),
+                w * 0.5f, (float) (h * 0.615f), Theme.alpha(Theme.ACCENT, 38), true));
         g.drawLine(0, (int) (h * 0.615f), w, (int) (h * 0.615f));
 
         // 星点只出现在上半部
@@ -203,17 +213,19 @@ public class BackgroundPanel extends JPanel {
             int x = random.nextInt(w);
             int y = random.nextInt((int) Math.max(1, h * 0.55));
             int a = 8 + random.nextInt(38);
-            g.setColor(new Color(230, 240, 245, a));
+            g.setColor(Theme.themeIndex == 1 ? new Color(230, 240, 245, a)
+                    : new Color(255, 255, 255, Math.min(30, a)));
             g.fillRect(x, y, 1, 1);
         }
 
         // 暗角
-        g.setPaint(new RadialGradientPaint(
-                new Point(w / 2, h / 2), Math.max(w, h) * 0.78f,
-                new float[]{0.35f, 1f},
-                new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 132)},
-                MultipleGradientPaint.CycleMethod.NO_CYCLE));
-        g.fillRect(0, 0, w, h);
+        if (Theme.themeIndex == 1) {
+            g.setPaint(new RadialGradientPaint(new Point(w / 2, h / 2), Math.max(w, h) * 0.78f,
+                    new float[]{0.35f, 1f},
+                    new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 132)},
+                    MultipleGradientPaint.CycleMethod.NO_CYCLE));
+            g.fillRect(0, 0, w, h);
+        }
 
         for (int i = 0; i < 700; i++) {
             int x = random.nextInt(w);

@@ -426,10 +426,13 @@ public class MainFrame extends JFrame {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
-            g2.setPaint(new GradientPaint(0, 0, new Color(9, 14, 18, 196),
-                    0, getHeight(), new Color(6, 9, 12, 224)));
+            Color top = Theme.themeIndex == 1 ? new Color(0x08, 0x0C, 0x13, 232)
+                    : Theme.mix(Theme.PANEL_DARK, Theme.ACCENT, 0.22f);
+            Color bottom = Theme.themeIndex == 1 ? new Color(0x10, 0x18, 0x24, 238)
+                    : Theme.mix(Theme.PANEL_DARK_2, Theme.ACCENT, 0.12f);
+            g2.setPaint(new GradientPaint(0, 0, top, 0, getHeight(), bottom));
             g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setColor(new Color(255, 255, 255, 18));
+            g2.setColor(Theme.alpha(Theme.ACCENT, 48));
             g2.drawLine(getWidth() - 1, 0, getWidth() - 1, getHeight());
             g2.dispose();
             super.paintComponent(g);
@@ -628,6 +631,39 @@ public class MainFrame extends JFrame {
         }
         refreshRepoChrome();
         repaint();
+    }
+
+    public void refreshTheme(Color oldText, Color oldSubtext, Color oldMuted) {
+        refreshThemeColors(this, oldText, oldSubtext, oldMuted);
+        SwingUtilities.updateComponentTreeUI(this);
+        repaint();
+    }
+
+    private static void refreshThemeColors(Component component, Color oldText, Color oldSubtext, Color oldMuted) {
+        Color foreground = component.getForeground();
+        if (oldText.equals(foreground)) component.setForeground(Theme.TEXT);
+        else if (oldSubtext.equals(foreground)) component.setForeground(Theme.SUBTEXT);
+        else if (oldMuted.equals(foreground)) component.setForeground(Theme.MUTED);
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) {
+                refreshThemeColors(child, oldText, oldSubtext, oldMuted);
+            }
+        }
+    }
+
+    public void applyFontScale(float oldScale, float newScale) {
+        float ratio = newScale / Math.max(0.01f, oldScale);
+        scaleFonts(this, ratio);
+    }
+
+    private static void scaleFonts(Component component, float ratio) {
+        if (component.getFont() != null) {
+            java.awt.Font font = component.getFont();
+            component.setFont(font.deriveFont(Math.max(9f, Math.min(30f, font.getSize2D() * ratio))));
+        }
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) scaleFonts(child, ratio);
+        }
     }
 
     private JComponent createScreen(Screen screen) {
